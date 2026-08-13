@@ -40,7 +40,7 @@ def extract_version(version_str: str) -> Tuple[Optional[Version], int, int]:
 
 def increment_version(
     version_str: str, rel_seg: int = None, pre_seg: str = None
-) -> str:
+) -> str | None:
     """
     Increment the :pep:`440` version number in a string
 
@@ -50,6 +50,8 @@ def increment_version(
     :return: The original string with the version number incremented
     """
     v, *span = extract_version(version_str)
+    if v is None:
+        return None
     epoch = v.epoch
     release = v.release
     pre = v.pre
@@ -122,3 +124,15 @@ def is_release(version_str: str) -> bool:
         return not (v.is_devrelease or v.is_prerelease)
     else:
         return False
+
+
+def is_numbered(version_str: str) -> bool:
+    """
+    Check if a version string has a PEP440 version number.
+    If it doesn't it generally is considered a "pending" release
+
+    :param version_str: the input string to check
+    :return: True if the input contains a :pep:`440` version
+    """
+    v, *span = extract_version(version_str)
+    return v is not None

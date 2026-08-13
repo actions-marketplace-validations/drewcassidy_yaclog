@@ -43,34 +43,54 @@ outputs:
 runs:
   using: "composite"
   steps:
-    - name: Setup uv
+    - name: Setup Python
+      id: setup-python
+      uses: actions/setup-python@v5
+      with:
+        python-version-file: ${{ github.action_path }}/pyproject.toml
+        update-environment: 'false'
+
+    - name: Get action version
       shell: bash
-      run: | 
-        if ! command -v uv >/dev/null 2>&1; then
-          curl -LsSf https://astral.sh/uv/install.sh | sh
-        else
-          echo "uv already installed"
-        fi
-      env:
-        UV_UNMANAGED_INSTALL: /usr/local/bin
+      id: get-action-version
+      run: |
+        echo "action-version=$(git -C ${{ github.action_path }} rev-parse HEAD)" | tee -a "$GITHUB_OUTPUT"
+
+    - name: Restore cache
+      id: restore-cache
+      if: steps.get-action-version.outputs.action-version != ''
+      uses: actions/cache@v4
+      with:
+        path: ${{ github.action_path }}/.venv
+        key: yaclog-${{ runner.os }}-${{ runner.arch }}-${{ steps.setup-python.outputs.python-path}}-${{ steps.get-action-version.outputs.action-version}}
+
+    - name: Setup Virtualenv
+      shell: bash
+      id: setup-venv
+      run: |
+        cd ${{ github.action_path }}
+        [ -d foo ] || ${{ steps.setup-python.outputs.python-path }} -m venv .venv
+        source .venv/bin/activate
+        echo "python-path=$(which python)" | tee -a "$GITHUB_OUTPUT"
+
+    - name: Install yaclog
+      shell: bash
+      id: setup-yaclog
+      if: steps.restore-cache.outputs.cache-hit != 'true'
+      run: |
+        ${{ steps.setup-venv.outputs.python-path }} -m pip install ${{ github.action_path }}
 
     - name: Create New Release
       shell: bash
       if: ${{ inputs.release }}
       run: >
-        uv run -m yaclog release --yes --commit ${{ inputs.release }}
-      env:
-        UV_PROJECT: ${{ github.action_path }}
-        UV_LINK_MODE: copy
-        UV_FROZEN: true
+        ${{ steps.setup-venv.outputs.python-path }} -m yaclog.cli
+        release --yes --commit ${{ inputs.release }}
 
     - name: Get Changelog Information
-      id: yaclog-show
       shell: bash
+      id: yaclog-show
       run: >
-        uv run -m yaclog ${{ inputs.changelog-path && format('--path {0}', inputs.changelog-path) || '' }} 
-        show ---gh-actions ${{ inputs.markdown && '--markdown' || ''}} | tee -a "$GITHUB_OUTPUT"
-      env:
-        UV_PROJECT: ${{ github.action_path }}
-        UV_LINK_MODE: copy
-        UV_FROZEN: true
+        ${{ steps.setup-venv.outputs.python-path }} -m yaclog.cli
+        ${{ inputs.changelog-path && format('--path {0}', inputs.changelog-path) || '' }} 
+        show ---gh-actions ${{ inputs.markdown && '--markdown' || '' }} | tee -a "$GITHUB_OUTPUT"

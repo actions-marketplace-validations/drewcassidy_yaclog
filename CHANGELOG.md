@@ -2,11 +2,36 @@
 
 All notable changes to this project will be documented in this file
 
-## Unreleased
+## Version 1.7.2 - 2026-05-05
+
+### Fixed
+
+- Fixed error when running show command with empty changelog file
+
+### Changed
+
+- Improved error message when no changelog file exists
+
+
+## Version 1.7.1 - 2026-03-23
+
+### Fixed
+
+- Fixed github action not working
+
+
+## Version 1.7.0 - 2026-03-22
 
 ### Fixed
 
 - Fixed broken command docs
+- Fixed error running `yaclog show` with an empty changelog file
+
+### Changed
+
+- Changed action to use pip instead of uv, due to uv's [imminent enshittification](https://astral.sh/blog/openai).
+- Yaclog now makes a distinction between *released* and *numbered* versions. When `yaclog show --version` is run, and the latest version is not a numbered version (e.g. "Unreleased"), it will attempt to increment the latest numbered version's patch level.
+- Added newline at end of written changelog files
 
 
 ## Version 1.6.2 - 2025-10-22

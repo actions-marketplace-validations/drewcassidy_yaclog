@@ -40,7 +40,7 @@ dynamic = ["version"]
 
 [project.optional-dependencies]
 docs = [
-    "Sphinx >= 8.1",
+    "Sphinx ~= 9.1",
     "sphinx-click >= 2.7",
     "sphinx-rtd-theme",
     "myst-parser >= 0.14",
@@ -48,15 +48,20 @@ docs = [
     "sphinx-copybutton",
 ]
 
-test = [
-    "pytest"
+dev = [
+    "pytest ~= 9.0.2",
+    "black ~= 26.3.1",
+    "flake8 ~= 7.3.0",
+    "Flake8-pyproject",
+    "flake8-black",
+    "pip-tools ~= 7.5.3",
 ]
 
 [project.scripts]
 yaclog = "yaclog.cli.__main__:cli"
 
 [project.urls]
-Source = "https://git.offworldcolonies.nexus/drewcassidy/yaclog"
+Source = "https://git.offworld.city/drewcassidy/yaclog"
 Changelog = "https://yaclog.readthedocs.io/en/stable/changelog.html"
 Docs = "https://yaclog.readthedocs.io/"
 
@@ -66,10 +71,5 @@ fallback_version = "0.0.0"
 [tool.setuptools.packages.find]
 include = ["yaclog*"]
 
-[tool.uv]
-cache-keys = [{ file = "pyproject.toml" }, { git = { commit = true } }]
-
-[[tool.uv.index]]
-name = "offworldcolonies-drewcassidy"
-url = "https://git.offworldcolonies.nexus/api/packages/drewcassidy/pypi/simple/"
-# not strictly necessary, all packages here also exist on PyPI
+[tool.flake8]
+extend-ignore = ["E203","E501"]

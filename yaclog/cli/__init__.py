@@ -40,7 +40,8 @@ def main(ctx, path):
     if not (ctx.invoked_subcommand == "init") and not os.path.exists(path):
         # file does not exist and this isn't the init command
         raise click.FileError(
-            f"Changelog file {path} does not exist. Create it by running yaclog init."
+            path,
+            f"Changelog file {path} does not exist. Create it by running yaclog init.",
         )
 
     ctx.obj = yaclog.read(path)
@@ -120,22 +121,19 @@ def show(obj: Changelog, all_versions, markdown, mode, version_names, gh_actions
         "name": (lambda v, k: v.name),
         "body": (lambda v, k: v.body(**k)),
         "header": (lambda v, k: v.header(**k)),
-        "version": (lambda v, k: latest_version),
+        "version": (lambda v, k: str(v.version or latest_version or "0.0.0")),
     }
 
     str_func = functions[mode]
     kwargs = {"md": markdown, "color": stdout.isatty()}
-    latest_version = str(obj.versions[0].version)
+    latest = obj.current_version(numbered=True, new_version=True).version
+    latest_version = yaclog.version.increment_version(str(latest), 2, "")
 
     try:
         if all_versions:
             versions = obj.versions
         elif len(version_names) == 0:
             versions = [obj.current_version()]
-            if ((mode == "version") or gh_actions) and versions[0].name == "Unreleased":
-                latest = obj.current_version(released=True).version
-                inferred = yaclog.version.increment_version(str(latest), 2, "")
-                latest_version = inferred
         else:
             versions = [obj.get_version(name) for name in version_names]
     except KeyError as k:
@@ -149,10 +147,10 @@ def show(obj: Changelog, all_versions, markdown, mode, version_names, gh_actions
         import tempfile
 
         kwargs["color"] = False
-        all_modes = ["name", "header", "version"]
+        output_funcs = ["name", "header", "version"]
         outputs = [
-            f"{mode}={sep.join([functions[mode](v, kwargs) for v in versions])}"
-            for mode in all_modes
+            f"{func}={sep.join([functions[func](v, kwargs) for v in versions])}"
+            for func in output_funcs
         ]
         click.echo("\n".join(outputs))
         body_fd, body_file = tempfile.mkstemp(text=True)
@@ -233,13 +231,14 @@ def entry(obj: Changelog, bullets, paragraphs, section_name, version_name):
     SECTION is the name of the section to append to. If not given, entries will be uncategorized.
 
     VERSION is the name of the version to append to. If not given, the most recent version will be used,
-    or a new 'Unreleased' version will be added if the most recent version has been released.
+    or a new 'Unreleased' version will be added if the most recent version has been released. If the version
+    is not found, a new one with the given name will be added at the top of the changelog.
     """
 
     section_name = section_name.title()
     try:
         if version_name:
-            version = obj.get_version(version_name)
+            version = obj.get_version(version_name, new_version=True)
         else:
             version = obj.current_version(released=False, new_version=True)
     except KeyError as k:
@@ -464,6 +463,8 @@ def release(obj: Changelog, version_name, rel_seg, pre_seg, commit, cargo, yes, 
 
         # noinspection PyTypeChecker
         repo_tag = repo.create_tag(
-            short_version, ref=commit, message=cur_version.name + "\n" + cur_version.body(False)
+            short_version,
+            ref=commit,
+            message=cur_version.name + "\n" + cur_version.body(False),
         )
         click.echo(f"Created tag {click.style(repo_tag.name, fg='green')}.")

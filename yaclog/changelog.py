@@ -76,12 +76,12 @@ class VersionEntry:
         """The version's link ID, uses the version name by default when writing"""
 
         self.line_no: Optional[int] = line_no
-        """What line the version occurs at in the file, or `None` if the version was not read from a file. 
-        This is not guaranteed to be correct after the changelog has been modified, 
+        """What line the version occurs at in the file, or `None` if the version was not read from a file.
+        This is not guaranteed to be correct after the changelog has been modified,
         and it has no effect on the written file"""
 
         self.sections: Dict[str, List[str]] = {"": []}
-        """The dictionary of change entries in the version, organized by section. 
+        """The dictionary of change entries in the version, organized by section.
         Uncategorized changes have a section of an empty string."""
 
     @classmethod
@@ -216,6 +216,10 @@ class VersionEntry:
         return yaclog.version.is_release(self.name)
 
     @property
+    def numbered(self) -> bool:
+        return yaclog.version.is_numbered(self.name)
+
+    @property
     def version(self):
         """Returns the PEP440 version number from the version name, or `None` if none is found"""
         return yaclog.version.extract_version(self.name)[0]
@@ -245,7 +249,7 @@ class Changelog:
 
         self.preamble: str = preamble
         """Any text at the top of the changelog before any version information, including the title.
-        It can contain the title, an explanation of the file's purpose, as well as any general machine-readable 
+        It can contain the title, an explanation of the file's purpose, as well as any general machine-readable
         information for use with other tools."""
 
         self.versions: List[VersionEntry] = []
@@ -344,7 +348,7 @@ class Changelog:
 
         segments += [f"[{link_id}]: {link}" for link_id, link in v_links.items()]
 
-        text = markdown.join(segments)
+        text = markdown.join(segments) + "\n"
 
         with open(path, "w") as fp:
             fp.write(text)
@@ -364,6 +368,7 @@ class Changelog:
     def current_version(
         self,
         released: Optional[bool] = None,
+        numbered: Optional[bool] = None,
         new_version: bool = False,
         new_version_name: str = "Unreleased",
     ) -> VersionEntry:
@@ -381,7 +386,9 @@ class Changelog:
 
         # return the first version that matches `released`
         for version in self.versions:
-            if version.released == released or released is None:
+            if (version.numbered == numbered or numbered is None) and (
+                version.released == released or released is None
+            ):
                 return version
 
         # fallback if none are found
@@ -395,18 +402,25 @@ class Changelog:
             else:
                 raise ValueError("Changelog has no current version")
 
-    def get_version(self, name: Optional[str] = None) -> VersionEntry:
+    def get_version(
+        self,
+        name: Optional[str] = None,
+        new_version: bool = False,
+    ) -> VersionEntry:
         """
         Get a version from the changelog by name.
 
         :param name: The name of the version to get, or `None` to return the most recent.
             The first version with this value in its name is returned.
+        :param new_version: if a new version should be created with the given name if it isn't found.
         :return: The first version with the selected name
         """
 
         for version in self.versions:
             if name in version.name or name is None:
                 return version
+        if new_version:
+            return self.add_version(name=name)
         raise KeyError(f"Version {name} not found in changelog")
 
     def __getitem__(self, item: str) -> VersionEntry:
